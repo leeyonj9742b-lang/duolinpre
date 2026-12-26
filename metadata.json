@@ -1,0 +1,6 @@
+{
+  "name": "VerbaPrep — Duolingo English Test Studio",
+  "description": "Structured preparation platform for the Duolingo English Test featuring interactive reading, listening, writing, speaking, and academic vocabulary practice with persistent score tracking.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

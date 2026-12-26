@@ -1,0 +1,305 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isShortId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isPromptId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 80 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isIsoDateOrEmpty(val) {
+      return val is string && val.size() <= 10 && val.matches('^$|^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isDetScore(n) {
+      return (n is int || n is float) && n >= 10 && n <= 160;
+    }
+
+    // --- Validation Blueprints (Anti-Update-Gap) ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'userId',
+        'displayName',
+        'targetScore',
+        'dailyGoalMinutes',
+        'estimatedOverall',
+        'estimatedLiteracy',
+        'estimatedComprehension',
+        'estimatedConversation',
+        'estimatedProduction',
+        'streakDays',
+        'lastPracticeDate',
+        'totalSessions',
+        'totalWordsMastered',
+        'totalMinutesPracticed',
+        'createdAt',
+        'updatedAt'
+      ]) && data.keys().hasOnly([
+        'userId',
+        'displayName',
+        'targetScore',
+        'dailyGoalMinutes',
+        'estimatedOverall',
+        'estimatedLiteracy',
+        'estimatedComprehension',
+        'estimatedConversation',
+        'estimatedProduction',
+        'streakDays',
+        'lastPracticeDate',
+        'totalSessions',
+        'totalWordsMastered',
+        'totalMinutesPracticed',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.userId is string && data.userId == userId && isValidId(data.userId) &&
+      data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+      (data.targetScore is int || data.targetScore is float) && data.targetScore >= 60 && data.targetScore <= 160 &&
+      (data.dailyGoalMinutes is int || data.dailyGoalMinutes is float) && data.dailyGoalMinutes >= 10 && data.dailyGoalMinutes <= 180 &&
+      isDetScore(data.estimatedOverall) &&
+      isDetScore(data.estimatedLiteracy) &&
+      isDetScore(data.estimatedComprehension) &&
+      isDetScore(data.estimatedConversation) &&
+      isDetScore(data.estimatedProduction) &&
+      data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 3650 &&
+      isIsoDateOrEmpty(data.lastPracticeDate) &&
+      data.totalSessions is int && data.totalSessions >= 0 && data.totalSessions <= 100000 &&
+      data.totalWordsMastered is int && data.totalWordsMastered >= 0 && data.totalWordsMastered <= 10000 &&
+      data.totalMinutesPracticed is int && data.totalMinutesPracticed >= 0 && data.totalMinutesPracticed <= 100000 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidVocabProgress(data, userId, wordId) {
+      return data.keys().hasAll([
+        'userId',
+        'wordId',
+        'status',
+        'saved',
+        'attempts',
+        'correctCount',
+        'intervalDays',
+        'nextReviewDate',
+        'personalNote',
+        'createdAt',
+        'updatedAt'
+      ]) && data.keys().hasOnly([
+        'userId',
+        'wordId',
+        'status',
+        'saved',
+        'attempts',
+        'correctCount',
+        'intervalDays',
+        'nextReviewDate',
+        'personalNote',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.userId is string && data.userId == userId && isValidId(data.userId) &&
+      data.wordId is string && data.wordId == wordId && isShortId(data.wordId) &&
+      data.status is string && data.status in ['learning', 'reviewing', 'mastered'] &&
+      data.saved is bool &&
+      data.attempts is int && data.attempts >= 0 && data.attempts <= 10000 &&
+      data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 10000 &&
+      data.correctCount <= data.attempts &&
+      data.intervalDays is int && data.intervalDays >= 0 && data.intervalDays <= 365 &&
+      isIsoDateOrEmpty(data.nextReviewDate) &&
+      data.personalNote is string && data.personalNote.size() <= 400 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidPracticeSession(data, userId, sessionId) {
+      return data.keys().hasAll([
+        'userId',
+        'sessionId',
+        'moduleType',
+        'promptId',
+        'promptTitle',
+        'detScore',
+        'accuracyPct',
+        'durationSeconds',
+        'wordCount',
+        'responseText',
+        'feedbackSummary',
+        'createdAt'
+      ]) && data.keys().hasOnly([
+        'userId',
+        'sessionId',
+        'moduleType',
+        'promptId',
+        'promptTitle',
+        'detScore',
+        'accuracyPct',
+        'durationSeconds',
+        'wordCount',
+        'responseText',
+        'feedbackSummary',
+        'createdAt'
+      ]) &&
+      data.userId is string && data.userId == userId && isValidId(data.userId) &&
+      data.sessionId is string && data.sessionId == sessionId && isValidId(data.sessionId) &&
+      data.moduleType is string && data.moduleType in [
+        'read_select',
+        'fill_blanks',
+        'listen_type',
+        'write_photo',
+        'speak_prompt',
+        'vocab_quiz',
+        'mock_test'
+      ] &&
+      isPromptId(data.promptId) &&
+      data.promptTitle is string && data.promptTitle.size() >= 1 && data.promptTitle.size() <= 160 &&
+      isDetScore(data.detScore) &&
+      (data.accuracyPct is int || data.accuracyPct is float) && data.accuracyPct >= 0 && data.accuracyPct <= 100 &&
+      data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 3600 &&
+      data.wordCount is int && data.wordCount >= 0 && data.wordCount <= 2000 &&
+      data.responseText is string && data.responseText.size() <= 3000 &&
+      data.feedbackSummary is string && data.feedbackSummary.size() <= 1000 &&
+      data.createdAt is timestamp;
+    }
+
+    // --- Collection: Student Profile ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Action: Update study preferences (display name, target score, daily goal)
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'targetScore',
+            'dailyGoalMinutes',
+            'updatedAt'
+          ]) ||
+          // Action: Record practice session stats & subscore estimates
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'estimatedOverall',
+            'estimatedLiteracy',
+            'estimatedComprehension',
+            'estimatedConversation',
+            'estimatedProduction',
+            'streakDays',
+            'lastPracticeDate',
+            'totalSessions',
+            'totalMinutesPracticed',
+            'updatedAt'
+          ]) ||
+          // Action: Sync vocabulary mastery count
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'totalWordsMastered',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // --- Subcollection: Vocabulary Progress ---
+      match /vocabProgress/{wordId} {
+        allow get: if isValidId(userId) && isShortId(wordId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isValidId(userId) &&
+          isShortId(wordId) &&
+          isOwner(userId) &&
+          isValidVocabProgress(incoming(), userId, wordId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+
+        allow update: if isValidId(userId) &&
+          isShortId(wordId) &&
+          isOwner(userId) &&
+          isValidVocabProgress(incoming(), userId, wordId) &&
+          incoming().userId == existing().userId &&
+          incoming().wordId == existing().wordId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(userId) && (
+            // Action: Bookmark / save toggle
+            incoming().diff(existing()).affectedKeys().hasOnly(['saved', 'updatedAt']) ||
+            // Action: Update personal study note
+            incoming().diff(existing()).affectedKeys().hasOnly(['personalNote', 'updatedAt']) ||
+            // Action: Record vocabulary review attempt
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'attempts',
+              'correctCount',
+              'intervalDays',
+              'nextReviewDate',
+              'updatedAt'
+            ])
+          );
+
+        allow delete: if isValidId(userId) && isShortId(wordId) && isOwner(userId);
+      }
+
+      // --- Subcollection: Completed Practice Sessions (Terminal Append-Only) ---
+      match /practiceSessions/{sessionId} {
+        allow get: if isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isValidId(userId) &&
+          isValidId(sessionId) &&
+          isOwner(userId) &&
+          isValidPracticeSession(incoming(), userId, sessionId) &&
+          incoming().createdAt == request.time &&
+          parentUserExists(userId);
+
+        // Terminal state: completed sessions cannot be modified after submission
+        allow update: if false;
+
+        allow delete: if isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+      }
+    }
+  }
+}

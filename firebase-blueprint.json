@@ -1,0 +1,289 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private student study profile, goals, and estimated Duolingo English Test subscores.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the student owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Student display name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "targetScore": {
+          "type": "number",
+          "description": "Target Duolingo English Test overall score (60 to 160)."
+        },
+        "dailyGoalMinutes": {
+          "type": "number",
+          "description": "Daily practice goal in minutes (10 to 180)."
+        },
+        "estimatedOverall": {
+          "type": "number",
+          "description": "Current estimated overall DET score (10 to 160)."
+        },
+        "estimatedLiteracy": {
+          "type": "number",
+          "description": "Estimated Literacy subscore (10 to 160)."
+        },
+        "estimatedComprehension": {
+          "type": "number",
+          "description": "Estimated Comprehension subscore (10 to 160)."
+        },
+        "estimatedConversation": {
+          "type": "number",
+          "description": "Estimated Conversation subscore (10 to 160)."
+        },
+        "estimatedProduction": {
+          "type": "number",
+          "description": "Estimated Production subscore (10 to 160)."
+        },
+        "streakDays": {
+          "type": "number",
+          "description": "Consecutive daily practice streak."
+        },
+        "lastPracticeDate": {
+          "type": "string",
+          "description": "ISO calendar date (YYYY-MM-DD) of last completed session.",
+          "maxLength": 10,
+          "pattern": "^$|^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "totalSessions": {
+          "type": "number",
+          "description": "Total completed practice sessions."
+        },
+        "totalWordsMastered": {
+          "type": "number",
+          "description": "Total vocabulary words currently marked mastered."
+        },
+        "totalMinutesPracticed": {
+          "type": "number",
+          "description": "Cumulative practice minutes recorded."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "targetScore",
+        "dailyGoalMinutes",
+        "estimatedOverall",
+        "estimatedLiteracy",
+        "estimatedComprehension",
+        "estimatedConversation",
+        "estimatedProduction",
+        "streakDays",
+        "lastPracticeDate",
+        "totalSessions",
+        "totalWordsMastered",
+        "totalMinutesPracticed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VocabProgress": {
+      "title": "VocabProgress",
+      "description": "Spaced repetition learning state for a single vocabulary word owned by a student.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "wordId": {
+          "type": "string",
+          "description": "Identifier of the vocabulary item.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "description": "Learning status for spaced repetition.",
+          "enum": ["learning", "reviewing", "mastered"]
+        },
+        "saved": {
+          "type": "boolean",
+          "description": "Whether the student bookmarked this word for review."
+        },
+        "attempts": {
+          "type": "number",
+          "description": "Number of times the student practiced this word."
+        },
+        "correctCount": {
+          "type": "number",
+          "description": "Number of correct recalls."
+        },
+        "intervalDays": {
+          "type": "number",
+          "description": "Days until the next scheduled review."
+        },
+        "nextReviewDate": {
+          "type": "string",
+          "description": "ISO date string for the next review.",
+          "maxLength": 10,
+          "pattern": "^$|^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "personalNote": {
+          "type": "string",
+          "description": "Optional personal example sentence or study note.",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "userId",
+        "wordId",
+        "status",
+        "saved",
+        "attempts",
+        "correctCount",
+        "intervalDays",
+        "nextReviewDate",
+        "personalNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PracticeSession": {
+      "title": "PracticeSession",
+      "description": "Completed practice attempt or mini mock test record owned by a student.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sessionId": {
+          "type": "string",
+          "description": "Unique identifier of this practice session.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "moduleType": {
+          "type": "string",
+          "description": "DET skill module completed.",
+          "enum": [
+            "read_select",
+            "fill_blanks",
+            "listen_type",
+            "write_photo",
+            "speak_prompt",
+            "vocab_quiz",
+            "mock_test"
+          ]
+        },
+        "promptId": {
+          "type": "string",
+          "description": "Identifier of the prompt set or photo prompt.",
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "promptTitle": {
+          "type": "string",
+          "description": "Human-readable title of the practiced item.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "detScore": {
+          "type": "number",
+          "description": "Estimated DET-scale score for this attempt (10 to 160)."
+        },
+        "accuracyPct": {
+          "type": "number",
+          "description": "Percentage score for the session (0 to 100)."
+        },
+        "durationSeconds": {
+          "type": "number",
+          "description": "Time spent completing the task in seconds (0 to 3600)."
+        },
+        "wordCount": {
+          "type": "number",
+          "description": "Number of words written or spoken in the response (0 to 2000)."
+        },
+        "responseText": {
+          "type": "string",
+          "description": "Student written text or speech transcript snapshot.",
+          "maxLength": 3000
+        },
+        "feedbackSummary": {
+          "type": "string",
+          "description": "Concise rubric summary saved with the session.",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of session completion."
+        }
+      },
+      "required": [
+        "userId",
+        "sessionId",
+        "moduleType",
+        "promptId",
+        "promptTitle",
+        "detScore",
+        "accuracyPct",
+        "durationSeconds",
+        "wordCount",
+        "responseText",
+        "feedbackSummary",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private student profile, target DET score, streak, and estimated subscores."
+    },
+    "/users/{userId}/vocabProgress/{wordId}": {
+      "schema": {
+        "$ref": "#/entities/VocabProgress"
+      },
+      "description": "Per-word spaced repetition progress and personal notes for a student."
+    },
+    "/users/{userId}/practiceSessions/{sessionId}": {
+      "schema": {
+        "$ref": "#/entities/PracticeSession"
+      },
+      "description": "Completed practice attempts across DET modules owned by a student."
+    }
+  }
+}
